@@ -30,3 +30,46 @@ t.test('error states', async t => {
 t.test('global object attributes', async t => {
   t.matchSnapshot(parseJSON(proto), 'filters out global object attributes')
 })
+
+t.test('shared closing brace after a two-way object conflict', async t => {
+  const input = [
+    '{',
+    '"first": 1,',
+    '<<<<<<< HEAD',
+    '"ours": {',
+    '"message": "left"',
+    '=======',
+    '"theirs": {',
+    '"message": "right"',
+    '>>>>>>> branch',
+    '},',
+    '"last": 2',
+    '}',
+  ].join('\n')
+  const expected = {
+    first: 1,
+    ours: { message: 'left' },
+    theirs: { message: 'right' },
+    last: 2,
+  }
+  t.same(parseJSON(input), expected)
+  t.same(parseJSON(input, null, 'theirs'), expected)
+})
+
+t.test('invalid explicit parent is still rejected', async t => {
+  const input = [
+    '{',
+    '"first": 1,',
+    '<<<<<<< HEAD',
+    '"ours": {',
+    '||||||| base',
+    '"invalid": 2,',
+    '=======',
+    '"theirs": {',
+    '>>>>>>> branch',
+    '},',
+    '"last": 2',
+    '}',
+  ].join('\n')
+  t.throws(() => parseJSON(input), { name: 'JSONParseError' })
+})
